@@ -1,4 +1,4 @@
-// Parametric Light Diffuser - Smooth Neck Transition, 3.5" Bottom, 1/8" Shell
+// Parametric Light Diffuser - 45° Supportless Retaining Lip, 3.5" Bottom, 1/8" Shell
 // All dimensions in millimeters (1 in = 25.4 mm)
 
 /* [Shell & Ends] */
@@ -13,11 +13,11 @@ bulge_dia_mm         = 102.0;   // Outer diameter at widest middle bulge (~4.02"
 bulge_pos_ratio      = 0.50;    // Position of bulge peak between bottom and neck (0.50 = center)
 bulge_curve_steps    = 36;      // Curve resolution along each half of the bulge
 
-/* [Top Neck & Retaining Lip] */
+/* [Top Neck & 45° Retaining Lip] */
 top_neck_height_in   = 1.00;    // 1.0" = 25.4 mm straight cylindrical neck at top
 top_neck_dia_in      = 2.50;    // Neck outer diameter (fits 2.5" fixture opening)
-top_lip_radial_in    = 0.125;   // 1/8" = 3.175 mm outward retaining lip at top
-top_lip_height_mm    = 3.0;     // Vertical height of the retaining lip at top rim
+top_lip_radial_in    = 0.125;   // 1/8" = 3.175 mm radial lip overhang (45° = 3.175 mm rise)
+lip_top_flat_mm      = 1.0;     // Short vertical rim at very top edge (0 for sharp peak)
 
 /* [Preview & Resolution] */
 cutaway_view         = false;   // false = full uncut part; true = half section
@@ -31,8 +31,11 @@ top_neck_h      = top_neck_height_in * 25.4; // 25.4 mm (1")
 top_lip_r       = top_lip_radial_in * 25.4;  // 3.175 mm (1/8")
 total_length    = total_length_in * 25.4;    // 101.6 mm (4")
 
+// 45° overhang means vertical rise equals radial overhang (top_lip_r)
+lip_bevel_h     = top_lip_r;
+lip_top_z       = max(total_length - lip_top_flat_mm, total_length - lip_bevel_h);
+lip_start_z     = max(total_length - lip_bevel_h - lip_top_flat_mm, 1.0);
 neck_start_z    = max(10.0, total_length - top_neck_h);
-lip_start_z     = max(neck_start_z + 0.5, total_length - top_lip_height_mm);
 z_bulge         = neck_start_z * bulge_pos_ratio;
 
 // Smooth ease-in-out factor t in [0, 1] -> [0, 1] using cosine interpolation
@@ -69,11 +72,10 @@ function outer_profile_pts() =
                 )
                 [outer_body_radius(z), z]
         ],
-        neck_pts   = [
-            [neck_outer_r, lip_start_z],
-            [r_neck_lip,   lip_start_z],
-            [r_neck_lip,   total_length]
-        ]
+        neck_pts   = concat(
+            [[neck_outer_r, lip_start_z], [r_neck_lip, lip_top_z]],
+            (lip_top_flat_mm > 0) ? [[r_neck_lip, total_length]] : []
+        )
     )
     concat(lower_pts, upper_pts, neck_pts);
 
@@ -106,10 +108,10 @@ function inner_profile_pts() =
 
 // Closed 2D wall cross-section (x >= 0) so revolving creates a single solid connected shell
 module connected_shell_2d() {
-    out_pts   = outer_profile_pts();
-    in_pts    = inner_profile_pts();
-    r_top_in  = in_pts[len(in_pts) - 1][0];
-    r_top_out = out_pts[len(out_pts) - 1][0];
+    out_pts    = outer_profile_pts();
+    in_pts     = inner_profile_pts();
+    r_top_in   = in_pts[len(in_pts) - 1][0];
+    r_top_out  = out_pts[len(out_pts) - 1][0];
 
     top_cap_pts = open_top
         ? []
